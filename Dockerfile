@@ -1,5 +1,5 @@
 # We can not use slim version here as the install requires build dependencies.
-FROM node:26.13.1
+FROM node:26.15.0
 
 WORKDIR /opt/dcat-ap-forms/
 COPY ./package*.json ./

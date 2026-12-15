@@ -56,7 +56,7 @@ function createCodelistGet(baseUrl) {
 
 function getSolrQuery(req) {
   if (req.query.search !== undefined) {
-    return req.query.lang + ":(" + encodeURIComponent(req.query.search) + ")";
+    return encodeURIComponent(req.query.lang) + ":(" + encodeURIComponent(req.query.search) + ")";
   } else if (req.query.iri !== undefined) {
     return "code:" + encodeURIComponent(req.query.iri);
   }

@@ -93,6 +93,14 @@ function createRelatedTermsGet(endpoint) {
 
 function handleError(res, error) {
   console.error("Codelist query failed.", error);
+  if (res.headersSent) {
+    // The error happened while the response was being streamed,
+    // e.g. timeout or connection reset. We can not change the status,
+    // trying to do so would throw and terminate the process.
+    // Close the connection so the client sees an incomplete response.
+    res.destroy();
+    return;
+  }
   res.status(500).json({
     "message": "Failed to query codelist.",
   });

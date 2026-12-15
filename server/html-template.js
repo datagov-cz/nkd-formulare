@@ -9,9 +9,9 @@ const configuration = require("./server-configuration");
 function createHtml(javaScriptFiles, cssFiles, options) {
   return `
 <!DOCTYPE html>
-<html${options.lang ? " lang=\"" + options.lang + "\"" : ""}>
+<html${options.lang ? " lang=\"" + escapeHtml(options.lang) + "\"" : ""}>
 <head>
-  <title>${options.title}</title>
+  <title>${escapeHtml(options.title)}</title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <meta name="theme-color" content="#057fa5">
@@ -30,7 +30,7 @@ function createHtml(javaScriptFiles, cssFiles, options) {
   <div id="app"></div>
   ${generateDataPlaceholder(options.data)}
   <script type="text/javascript">
-    window.configuration = ${JSON.stringify({
+    window.configuration = ${serializeForScript({
     "apiUrl": configuration.client_api_base_url,
     "dereferenceTemplate": configuration.dereference_proxy,
     "databox": configuration.databox,
@@ -71,8 +71,41 @@ function generateDataPlaceholder(data) {
     return "";
   }
   return `<script type="text/javascript">
-    window.serverPostData = ${JSON.stringify(data)} ;
+    window.serverPostData = ${serializeForScript(data)} ;
   </script>`;
+}
+
+/**
+ * Serialize value as JSON that is safe to embed inside a <script> element.
+ * JSON.stringify does not escape "<", so a string containing "</script>"
+ * would terminate the script element and allow HTML injection.
+ * Escaped characters remain valid JSON/JavaScript string escapes.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function serializeForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Escape text for use in HTML content or a double-quoted attribute.
+ *
+ * @param {string | undefined} value
+ * @returns {string}
+ */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /**
@@ -81,7 +114,7 @@ function generateDataPlaceholder(data) {
  */
 function generateScriptTags(links) {
   return links.map((url) =>
-    `<script type="text/javascript" src="${resolveUrl(url)}"></script>`
+    `<script type="text/javascript" src="${escapeHtml(resolveUrl(url))}"></script>`
   ).join("\n  ");
 }
 

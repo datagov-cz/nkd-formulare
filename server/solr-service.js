@@ -8,10 +8,6 @@ const EAGER_ROWS_LIMIT = 1048576;
 
 const SUPPORTED_LANGUAGES = ["cs", "en"];
 
-const MAX_SEARCH_LENGTH = 200;
-
-const MAX_IRI_LENGTH = 2048;
-
 /**
  * Create Solr query URL from user query arguments.
  * The user input is never interpreted as Solr query syntax.
@@ -64,7 +60,7 @@ function buildSearchQuery(lang, search) {
   if (!SUPPORTED_LANGUAGES.includes(lang)) {
     return null;
   }
-  if (typeof search !== "string" || search.length > MAX_SEARCH_LENGTH) {
+  if (typeof search !== "string" || search.length > configuration.max_search_length) {
     return null;
   }
   if (search === "*:*") {
@@ -92,7 +88,7 @@ function buildSearchQuery(lang, search) {
  * @returns {string | null}
  */
 function buildIriQuery(iri) {
-  if (typeof iri !== "string" || iri.length === 0 || iri.length > MAX_IRI_LENGTH) {
+  if (typeof iri !== "string" || iri.length === 0 || iri.length > configuration.max_iri_length) {
     return null;
   }
   // Client escapes the colon for Solr as "https\://", we escape on our own.

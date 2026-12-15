@@ -28,4 +28,8 @@ module.exports = {
   "upstream_timeout": 12000,
   /** Maximum number of results for text search in SPARQL endpoint. */
   "sparql_search_limit": 128,
+  /** Maximum length of user search text for Solr and SPARQL endpoints. */
+  "max_search_length": 256,
+  /** Maximum length of user provided IRI for Solr and SPARQL endpoints. */
+  "max_iri_length": 2048,
 };

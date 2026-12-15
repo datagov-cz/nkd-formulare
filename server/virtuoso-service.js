@@ -29,7 +29,7 @@ function isSafeSparqlIri(iri) {
  * @returns {string | null} Query or null when the IRI is not valid.
  */
 function buildLabelByIriQuery(iri) {
-  if (typeof iri !== "string") {
+  if (typeof iri !== "string" || iri.length > configuration.max_iri_length) {
     return null;
   }
   // Client escapes the colon for Solr as "https\://", we need to get rid of it.
@@ -56,7 +56,7 @@ function buildLabelByIriQuery(iri) {
  * @returns {string | null} Query or null when the search is not supported.
  */
 function buildLabelSearchQuery(search) {
-  if (typeof search !== "string") {
+  if (typeof search !== "string" || search.length > configuration.max_search_length) {
     return null;
   }
   // Strip all wildcards — we append our own trailing wildcard below.

@@ -57,6 +57,7 @@ describe("buildLabelByIriQuery", () => {
     ["escaped colon with injection", "https\\://a/>)} } ASK {} #"],
     ["not a string", ["https://example.com/"]],
     ["undefined", undefined],
+    ["too long", "https://a/" + "a".repeat(2048)],
   ])("Rejects %s.", (_, iri) => {
     expect(buildLabelByIriQuery(iri)).toBeNull();
   });
@@ -85,6 +86,7 @@ describe("buildLabelSearchQuery", () => {
     ["too short", "abc"],
     ["too short without wildcards", "*ab*"],
     ["not a string", ["abcd"]],
+    ["too long", "a".repeat(257)],
   ])("Rejects %s.", (_, search) => {
     expect(buildLabelSearchQuery(search)).toBeNull();
   });

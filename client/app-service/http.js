@@ -57,11 +57,43 @@ function handleJsonRequest(response) {
     });
 }
 
+/**
+ * Return URL is provided by the caller (query or POST) and is used as
+ * a form action. Only http(s) URLs are allowed, other schemes like
+ * "javascript:" or "data:" would allow script execution.
+ * Relative URLs are resolved against the current page.
+ *
+ * @param {*} value
+ * @returns {string | undefined} Absolute URL or undefined when not allowed.
+ */
+export function sanitizeReturnUrl(value) {
+  if (typeof value !== "string" || value.length === 0) {
+    return undefined;
+  }
+  let url;
+  try {
+    url = new URL(value, window?.location?.href);
+  } catch {
+    console.warn("Ignoring invalid return URL.", value);
+    return undefined;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    console.warn("Ignoring return URL with unsupported protocol.", value);
+    return undefined;
+  }
+  return url.href;
+}
+
 export function postForm(url, values) {
+  const action = sanitizeReturnUrl(url);
+  if (action === undefined) {
+    console.error("Can't POST data, invalid URL.", url);
+    return;
+  }
   const form = document.createElement("form");
   document.body.appendChild(form);
   form.method = "post";
-  form.action = url;
+  form.action = action;
 
   for (const [name, value] of Object.entries(values)) {
     if (value === undefined) {

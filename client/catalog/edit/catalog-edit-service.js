@@ -2,7 +2,7 @@ import { importCatalogFromJsonLd } from "../import-catalog";
 import { createCatalog } from "../catalog-model";
 import { downloadAsJsonLd } from "../../app-service/download";
 import { exportCatalogToJsonLd } from "./catalog-export-edit";
-import { postForm } from "../../app-service/http";
+import { postForm, sanitizeReturnUrl } from "../../app-service/http";
 
 export async function onCatalogEditMounted(component) {
   document.title = component.$t("catalog_edit_page_title");
@@ -37,7 +37,8 @@ export function postOnSubmit($route) {
 }
 
 function getReturnUrl($route) {
-  return $route.query.returnUrl ?? window?.serverPostData?.returnUrl;
+  return sanitizeReturnUrl(
+    $route.query.returnUrl ?? window?.serverPostData?.returnUrl);
 }
 
 async function loadCatalogFromServerData(component, serverFormData) {

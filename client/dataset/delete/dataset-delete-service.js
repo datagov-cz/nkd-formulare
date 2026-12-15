@@ -2,7 +2,7 @@ import {importFromJsonLd} from "../import-dataset";
 import {importDatasetFromUrlWithDereference} from "../import-dataset";
 import {exportDatasetToJsonLdForDelete} from "./export-dataset-delete";
 import {downloadAsJsonLd} from "../../app-service/download";
-import {postForm} from "../../app-service/http";
+import { postForm, sanitizeReturnUrl } from "../../app-service/http";
 
 export async function onDatasetDeleteMounted(component) {
   document.title = component.$t("delete_page_title");
@@ -57,7 +57,8 @@ export function postOnSubmit($route) {
 }
 
 function getReturnUrl($route) {
-  return $route.query.returnUrl ?? window?.serverPostData?.returnUrl;
+  return sanitizeReturnUrl(
+    $route.query.returnUrl ?? window?.serverPostData?.returnUrl);
 }
 
 export async function submitDatasetDelete(dataset, $route) {

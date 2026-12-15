@@ -18,7 +18,7 @@ import {
 import { downloadAsJsonLd } from "../../app-service/download";
 import { createDistribution, isDistributionValid } from "../distribution-model";
 import { provided, url } from "../../app-service/validators";
-import { postForm } from "../../app-service/http";
+import { postForm, sanitizeReturnUrl } from "../../app-service/http";
 import { fetchCodelistLabels } from "../codelist";
 
 export function onRouteChange(component, location) {
@@ -164,7 +164,7 @@ function loadQueryArguments(query) {
     query["file"] ?? query["soubor"];
   /** @type {string | undefined} */
   const postUrl =
-    query.returnUrl ?? window?.serverPostData?.returnUrl;
+    sanitizeReturnUrl(query.returnUrl ?? window?.serverPostData?.returnUrl);
   /** @type {boolean} */
   const isLocalCatalog =
     query["lkod"] === null;

@@ -107,6 +107,12 @@ function querySparql(endpoint, query, callback) {
   const options = { "url": url, "timeout": configuration.upstream_timeout };
   request.get(options, (error, _response, body) => {
     if (error) {
+      if (isTimeoutError(error)) {
+        console.warn(
+          "SPARQL query timed out after %d ms.",
+          configuration.upstream_timeout,
+          { endpoint, "code": error.code, "connect": error.connect === true, query });
+      }
       callback(error);
       return;
     }
@@ -121,6 +127,16 @@ function querySparql(endpoint, query, callback) {
     }
     callback(null, docs);
   });
+}
+
+/**
+ * The request library reports a connection timeout as ETIMEDOUT
+ * (with error.connect === true) and a response timeout as ESOCKETTIMEDOUT.
+ * @param {*} error
+ * @returns {boolean}
+ */
+function isTimeoutError(error) {
+  return error?.code === "ETIMEDOUT" || error?.code === "ESOCKETTIMEDOUT";
 }
 
 /**

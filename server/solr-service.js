@@ -1,11 +1,6 @@
 const request = require("request");
 const configuration = require("./server-configuration");
 
-/**
- * Rows limit for eager fetched codelists.
- */
-const EAGER_ROWS_LIMIT = 1048576;
-
 const SUPPORTED_LANGUAGES = ["cs", "en"];
 
 /**
@@ -46,7 +41,7 @@ function createSolrQueryUrl(baseUrl, query, options = {}) {
     url += "&sort=priority+desc";
   }
   if (options.eager) {
-    url += "&rows=" + EAGER_ROWS_LIMIT;
+    url += "&rows=" + configuration.solr_eager_rows_limit;
   }
   return url;
 }

@@ -32,4 +32,9 @@ module.exports = {
   "max_search_length": 256,
   /** Maximum length of user provided IRI for Solr and SPARQL endpoints. */
   "max_iri_length": 2048,
+  /**
+   * Number of rows requested from Solr for codelists loaded at once.
+   * Must be bigger than any codelist.
+   */
+  "solr_eager_rows_limit": 1048576,
 };

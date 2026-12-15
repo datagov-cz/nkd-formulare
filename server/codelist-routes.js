@@ -191,16 +191,16 @@ function executeSparqlQueryToCodelist(res, search, query) {
     + "&query=" + encodeURIComponent(query)
     + "&format=application%2Fsparql-results%2Bjson&timeout=0&signal_void=on";
 
+  // This callback runs outside of Express request handling,
+  // an exception thrown here would terminate the whole process.
   request.get(url, (error, _response, body) => {
     if (error) {
       handleError(res, error);
       return;
     }
-
-    let content = [];
-
+    let docs;
     try {
-      content = JSON.parse(body);
+      docs = sparqlResponseToDocs(JSON.parse(body));
     } catch {
       // Virtuoso could have returned something which is not a JSON,
       // like an error message.
@@ -208,16 +208,30 @@ function executeSparqlQueryToCodelist(res, search, query) {
       console.error("Unexpected response.", { search });
       return;
     }
+    res.json({ "response": { docs } });
+  });
+}
 
-    // Transform into solr-like response.
-    const docs = content.results.bindings.map(item => ({
+/**
+ * Transform SPARQL JSON result into Solr-like documents.
+ * Bindings without string values for ?s and ?label are ignored.
+ * @param {*} content Parsed SPARQL JSON result.
+ * @returns {{code: string, cs: string, en: string}[]}
+ * @throws When the content is not a SPARQL SELECT result.
+ */
+function sparqlResponseToDocs(content) {
+  const bindings = content?.results?.bindings;
+  if (!Array.isArray(bindings)) {
+    throw new Error("Missing results.bindings.");
+  }
+  return bindings
+    .filter((item) => typeof item?.s?.value === "string"
+      && typeof item?.label?.value === "string")
+    .map((item) => ({
       "code": item.s.value,
       "cs": item.label.value,
       "en": item.label.value,
     }));
-
-    res.json({ "response": { docs } });
-  });
 }
 
 function relatedTermsCodelistGetBySearch(res, search) {

@@ -1,3 +1,4 @@
+const { describe, test, expect } = require("@jest/globals");
 const http = require("http");
 const express = require("express");
 
@@ -107,6 +108,66 @@ describe("codelist-routes /related-terms?iri=", () => {
     expect(response.status).toBe(200);
     expect(response.json).toEqual(EMPTY);
     expect(request.get).not.toHaveBeenCalled();
+  });
+
+});
+
+describe("codelist-routes SPARQL response handling", () => {
+
+  /**
+   * Make request.get respond asynchronously, as the real library does,
+   * so that an exception in the callback is not caught by Express.
+   */
+  function respondWith(error, body) {
+    request.get.mockReset();
+    request.get.mockImplementation((url, callback) => {
+      setImmediate(() => callback(error, {}, body));
+    });
+  }
+
+  const url = "/codelist/related-terms?iri="
+    + encodeURIComponent("https://example.com/term");
+
+  test.each([
+    ["ASK result", JSON.stringify({ "head": {}, "boolean": true })],
+    ["JSON null", "null"],
+    ["JSON error object", JSON.stringify({ "error": "Virtuoso 37000 Error" })],
+    ["bindings not an array", JSON.stringify({ "results": { "bindings": {} } })],
+    ["not a JSON", "Virtuoso 42000 Error SR:..."],
+  ])("Responds with empty docs for %s.", async (_, body) => {
+    respondWith(null, body);
+    const response = await get(url);
+    expect(response.status).toBe(200);
+    expect(response.json).toEqual(EMPTY);
+  });
+
+  test("Ignores bindings without string ?s and ?label.", async () => {
+    respondWith(null, JSON.stringify({
+      "results": {
+        "bindings": [
+          { "s": { "value": "https://example.com/1" } },
+          { "label": { "value": "No subject" } },
+          { "s": { "value": "https://example.com/2" }, "label": { "value": 2 } },
+          null,
+          { "s": { "value": "https://example.com/3" }, "label": { "value": "Three" } },
+        ],
+      },
+    }));
+    const response = await get(url);
+    expect(response.status).toBe(200);
+    expect(response.json.response.docs).toEqual([{
+      "code": "https://example.com/3",
+      "cs": "Three",
+      "en": "Three",
+    }]);
+  });
+
+  test("Responds with 500 on transport error.", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    respondWith(new Error("ECONNREFUSED"), undefined);
+    const response = await get(url);
+    expect(response.status).toBe(500);
+    console.error.mockRestore();
   });
 
 });

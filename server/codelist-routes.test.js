@@ -1,4 +1,3 @@
-const { describe, test, expect } = require("@jest/globals");
 const http = require("http");
 const express = require("express");
 
@@ -36,138 +35,149 @@ function get(path) {
   });
 }
 
-/**
- * @returns {string} SPARQL query sent in the last request.get call.
- */
-function lastSparqlQuery() {
-  const url = request.get.mock.calls[request.get.mock.calls.length - 1][0];
-  const query = new URLSearchParams(url.substring(url.indexOf("?") + 1)).get("query");
-  return query;
-}
-
 const EMPTY = { "response": { "docs": [] } };
 
-describe("codelist-routes /related-terms?iri=", () => {
+/**
+ * Routes are thin wrappers around the services, see solr-service.test.js
+ * and virtuoso-service.test.js for query building and validation.
+ */
+
+describe("codelist-routes Solr", () => {
 
   beforeEach(() => {
     request.get.mockReset();
-    // Respond as Virtuoso with one binding.
-    request.get.mockImplementation((url, callback) => {
-      callback(null, {}, JSON.stringify({
-        "results": {
-          "bindings": [{
-            "s": { "value": "https://example.com/term" },
-            "label": { "value": "Term" },
-          }],
+  });
+
+  /**
+   * Mock streaming usage: request.get({url}).on("error", ...).pipe(res).
+   * @param {Error | null} error Error to emit instead of a response.
+   */
+  function solrResponds(error = null) {
+    request.get.mockImplementation(() => {
+      const handlers = {};
+      const stream = {
+        "on": (event, handler) => {
+          handlers[event] = handler;
+          return stream;
         },
-      }));
+        "pipe": (res) => {
+          if (error) {
+            handlers.error(error);
+          } else {
+            res.json({ "response": { "docs": ["solr"] } });
+          }
+        },
+      };
+      return stream;
     });
+  }
+
+  test("Proxies valid query to Solr.", async () => {
+    solrResponds();
+    const response = await get("/codelist/frequency?search=*:*&lang=cs");
+    expect(response).toEqual({ "status": 200, "json": { "response": { "docs": ["solr"] } } });
+    const { url } = request.get.mock.calls[0][0];
+    expect(url).toContain("/frequency/query?q=cs%3A(*%3A*)&sort=priority+desc&rows=1048576");
   });
 
-  test("Valid IRI is queried.", async () => {
-    const iri = "https://example.com/term";
-    const response = await get(
-      "/codelist/related-terms?iri=" + encodeURIComponent(iri));
-    expect(response.status).toBe(200);
-    expect(response.json.response.docs).toHaveLength(1);
-    expect(request.get).toHaveBeenCalledTimes(1);
-    expect(lastSparqlQuery()).toContain(`VALUES(?s) {(<${iri}>)}`);
+  test("Passes type filter for RUIAN.", async () => {
+    solrResponds();
+    await get("/codelist/ruian?search=x&lang=cs&type=https://a/OB");
+    expect(request.get.mock.calls[0][0].url).toContain("&fq=");
   });
 
-  test("IRI with escaped colon from the client is queried.", async () => {
-    const response = await get(
-      "/codelist/related-terms?iri=" + encodeURIComponent("https\\://example.com/term"));
-    expect(response.status).toBe(200);
-    expect(request.get).toHaveBeenCalledTimes(1);
-    expect(lastSparqlQuery()).toContain("<https://example.com/term>");
+  test("Does not pass type filter for other codelists.", async () => {
+    solrResponds();
+    await get("/codelist/themes?search=x&lang=cs&type=https://a/OB");
+    expect(request.get.mock.calls[0][0].url).not.toContain("&fq=");
   });
 
-  test.each([
-    ["IRIREF breakout", "x>)} } SELECT * WHERE { GRAPH ?g { ?s ?p ?o } } #"],
-    ["breakout after valid prefix", "https://example.com/>)} } ASK {} #"],
-    ["space", "https://example.com/a b"],
-    ["newline", "https://example.com/a\nb"],
-    ["double quote", "https://example.com/\""],
-    ["curly brace", "https://example.com/{"],
-    ["backslash", "https://example.com/\\u003E"],
-    ["backtick", "https://example.com/`"],
-    ["non-http scheme", "javascript:alert(1)"],
-    ["relative", "/relative/path"],
-    ["empty", ""],
-  ])("Rejects %s without querying Virtuoso.", async (_, iri) => {
-    const response = await get(
-      "/codelist/related-terms?iri=" + encodeURIComponent(iri));
-    expect(response.status).toBe(200);
-    expect(response.json).toEqual(EMPTY);
+  test("Responds with empty docs to invalid query without querying Solr.", async () => {
+    const response = await get("/codelist/themes?search=x&lang=" + encodeURIComponent("{!func}x"));
+    expect(response).toEqual({ "status": 200, "json": EMPTY });
     expect(request.get).not.toHaveBeenCalled();
   });
 
-  test("Array value is ignored.", async () => {
-    const response = await get(
-      "/codelist/related-terms?iri=https://a.com/&iri=https://b.com/");
-    expect(response.status).toBe(200);
-    expect(response.json).toEqual(EMPTY);
-    expect(request.get).not.toHaveBeenCalled();
+  test("Responds with 500 on Solr error.", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    solrResponds(new Error("ECONNREFUSED"));
+    const response = await get("/codelist/themes?search=x&lang=cs");
+    expect(response.status).toBe(500);
+    console.error.mockRestore();
   });
 
 });
 
-describe("codelist-routes SPARQL response handling", () => {
+describe("codelist-routes /related-terms", () => {
+
+  beforeEach(() => {
+    request.get.mockReset();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.error.mockRestore();
+  });
 
   /**
-   * Make request.get respond asynchronously, as the real library does,
-   * so that an exception in the callback is not caught by Express.
+   * Respond asynchronously, as the real library does, so that an exception
+   * in the callback is not caught by Express.
    */
-  function respondWith(error, body) {
-    request.get.mockReset();
+  function virtuosoResponds(error, body) {
     request.get.mockImplementation((url, callback) => {
       setImmediate(() => callback(error, {}, body));
     });
   }
 
-  const url = "/codelist/related-terms?iri="
-    + encodeURIComponent("https://example.com/term");
+  const BINDING = {
+    "results": {
+      "bindings": [{
+        "s": { "value": "https://example.com/term" },
+        "label": { "value": "Term" },
+      }],
+    },
+  };
 
-  test.each([
-    ["ASK result", JSON.stringify({ "head": {}, "boolean": true })],
-    ["JSON null", "null"],
-    ["JSON error object", JSON.stringify({ "error": "Virtuoso 37000 Error" })],
-    ["bindings not an array", JSON.stringify({ "results": { "bindings": {} } })],
-    ["not a JSON", "Virtuoso 42000 Error SR:..."],
-  ])("Responds with empty docs for %s.", async (_, body) => {
-    respondWith(null, body);
-    const response = await get(url);
+  test("Queries by IRI.", async () => {
+    virtuosoResponds(null, JSON.stringify(BINDING));
+    const response = await get(
+      "/codelist/related-terms?iri=" + encodeURIComponent("https\\://example.com/term"));
     expect(response.status).toBe(200);
-    expect(response.json).toEqual(EMPTY);
+    expect(response.json.response.docs).toEqual(
+      [{ "code": "https://example.com/term", "cs": "Term", "en": "Term" }]);
   });
 
-  test("Ignores bindings without string ?s and ?label.", async () => {
-    respondWith(null, JSON.stringify({
-      "results": {
-        "bindings": [
-          { "s": { "value": "https://example.com/1" } },
-          { "label": { "value": "No subject" } },
-          { "s": { "value": "https://example.com/2" }, "label": { "value": 2 } },
-          null,
-          { "s": { "value": "https://example.com/3" }, "label": { "value": "Three" } },
-        ],
-      },
-    }));
-    const response = await get(url);
+  test("Queries by search.", async () => {
+    virtuosoResponds(null, JSON.stringify(BINDING));
+    const response = await get("/codelist/related-terms?search=" + encodeURIComponent("*Term*"));
     expect(response.status).toBe(200);
-    expect(response.json.response.docs).toEqual([{
-      "code": "https://example.com/3",
-      "cs": "Three",
-      "en": "Three",
-    }]);
+    expect(response.json.response.docs).toHaveLength(1);
+  });
+
+  test.each([
+    ["IRI injection", "/codelist/related-terms?iri="
+      + encodeURIComponent("x>)} } SELECT * WHERE { ?s ?p ?o } #")],
+    ["repeated IRI", "/codelist/related-terms?iri=https://a.com/&iri=https://b.com/"],
+    ["short search", "/codelist/related-terms?search=abc"],
+    ["no arguments", "/codelist/related-terms"],
+  ])("Responds with empty docs to %s without querying Virtuoso.", async (_, path) => {
+    const response = await get(path);
+    expect(response).toEqual({ "status": 200, "json": EMPTY });
+    expect(request.get).not.toHaveBeenCalled();
+  });
+
+  test("Survives unexpected response.", async () => {
+    virtuosoResponds(null, JSON.stringify({ "head": {}, "boolean": true }));
+    const response = await get(
+      "/codelist/related-terms?iri=" + encodeURIComponent("https://example.com/term"));
+    expect(response).toEqual({ "status": 200, "json": EMPTY });
   });
 
   test("Responds with 500 on transport error.", async () => {
-    jest.spyOn(console, "error").mockImplementation(() => {});
-    respondWith(new Error("ECONNREFUSED"), undefined);
-    const response = await get(url);
+    virtuosoResponds(new Error("ECONNREFUSED"), undefined);
+    const response = await get(
+      "/codelist/related-terms?iri=" + encodeURIComponent("https://example.com/term"));
     expect(response.status).toBe(500);
-    console.error.mockRestore();
   });
 
 });

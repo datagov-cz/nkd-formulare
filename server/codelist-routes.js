@@ -131,9 +131,10 @@ function createHvdCategoriesCodelistGet() {
 
 function createRelatedTermsCodelistGet() {
   return (req, res) => {
-    if (req.query.iri !== undefined) {
+    // Query values can also be arrays or objects, accept only strings.
+    if (typeof req.query.iri === "string") {
       getRelatedTermsCodelistGetByIri(res, req.query.iri);
-    } else if (req.query.search !== undefined) {
+    } else if (typeof req.query.search === "string") {
       relatedTermsCodelistGetBySearch(res, req.query.search);
     } else {
       // Unknown command.
@@ -142,9 +143,31 @@ function createRelatedTermsCodelistGet() {
   };
 }
 
+/**
+ * Absolute HTTP(S) IRI that can be safely placed into SPARQL IRIREF "<...>".
+ * Rejects characters that are not allowed in IRIREF:
+ * control characters, space, <>"{}|^` and backslash.
+ * https://www.w3.org/TR/sparql11-query/#rIRIREF
+ */
+// eslint-disable-next-line no-control-regex
+const SAFE_SPARQL_IRI = /^https?:\/\/[^\x00-\x20<>"{}|^`\\]+$/;
+
+/**
+ * @param {string} iri
+ * @returns {boolean} True if the IRI can be embedded into a SPARQL query.
+ */
+function isSafeSparqlIri(iri) {
+  return SAFE_SPARQL_IRI.test(iri);
+}
+
 function getRelatedTermsCodelistGetByIri(res, iri) {
   // Input is https\:// we need to get rid of it.
   iri = iri.replace("\\://", "://");
+  if (!isSafeSparqlIri(iri)) {
+    // Not a valid IRI, there can not be a match.
+    res.json({ "response": { "docs": [] } });
+    return;
+  }
   const query = `
     PREFIX bif: <bif:>
     PREFIX skos: <http://www.w3.org/2004/02/skos/core#>

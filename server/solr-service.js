@@ -1,4 +1,5 @@
 const request = require("request");
+const configuration = require("./server-configuration");
 
 /**
  * Rows limit for eager fetched codelists.
@@ -124,7 +125,10 @@ function escapeSolrPhrase(value) {
  * @returns Readable stream with Solr response, emits "error" on failure.
  */
 function fetchSolr(url) {
-  return request.get({ "url": url });
+  return request.get({
+    "url": url,
+    "timeout": configuration.upstream_timeout,
+  });
 }
 
 module.exports = {

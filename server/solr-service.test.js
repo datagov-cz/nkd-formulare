@@ -144,11 +144,14 @@ describe("escapeSolrPhrase", () => {
 
 describe("fetchSolr", () => {
 
-  test("Requests given URL.", () => {
+  test("Requests given URL with timeout.", () => {
     const stream = {};
     request.get.mockReturnValue(stream);
     expect(fetchSolr("http://solr/core/query?q=x")).toBe(stream);
-    expect(request.get).toHaveBeenCalledWith({ "url": "http://solr/core/query?q=x" });
+    expect(request.get).toHaveBeenCalledWith({
+      "url": "http://solr/core/query?q=x",
+      "timeout": 12000,
+    });
   });
 
 });

@@ -146,10 +146,11 @@ describe("querySparql", () => {
     });
   }
 
-  test("Sends query to the endpoint.", async () => {
+  test("Sends query to the endpoint with timeout.", async () => {
     respondWith(null, JSON.stringify({ "results": { "bindings": [] } }));
     await query("SELECT * WHERE {}");
-    const url = request.get.mock.calls[0][0];
+    const { url, timeout } = request.get.mock.calls[0][0];
+    expect(timeout).toBe(12000);
     expect(url.startsWith(ENDPOINT + "?")).toBe(true);
     const params = new URLSearchParams(url.substring(url.indexOf("?") + 1));
     expect(params.get("query")).toBe("SELECT * WHERE {}");

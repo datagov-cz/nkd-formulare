@@ -1,4 +1,5 @@
 const request = require("request");
+const configuration = require("./server-configuration");
 
 /**
  * Absolute HTTP(S) IRI that can be safely placed into SPARQL IRIREF "<...>".
@@ -103,7 +104,8 @@ function querySparql(endpoint, query, callback) {
     + "?default-graph-uri="
     + "&query=" + encodeURIComponent(query)
     + "&format=application%2Fsparql-results%2Bjson&timeout=0&signal_void=on";
-  request.get(url, (error, _response, body) => {
+  const options = { "url": url, "timeout": configuration.upstream_timeout };
+  request.get(options, (error, _response, body) => {
     if (error) {
       callback(error);
       return;

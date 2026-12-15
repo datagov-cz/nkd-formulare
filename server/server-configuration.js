@@ -1,5 +1,6 @@
 const configuration = require("../configuration");
 
+
 module.exports = {
   "port": configuration["port"],
   "solr_media_types": configuration["solr_media_types"],
@@ -20,7 +21,11 @@ module.exports = {
   "server_api_base_url": configuration["server_api_base_url"],
   "dereference_proxy": configuration["dereference_proxy"],
   "databox": configuration["nkod_databox"],
-  // Timeout in milliseconds for requests to Solr and SPARQL endpoints,
-  // applies to both connection and response.
+  /**
+   * Timeout in milliseconds for requests to Solr and SPARQL endpoints,
+   * applies to both connection and response.
+   */
   "upstream_timeout": 12000,
+  /** Maximum number of results for text search in SPARQL endpoint. */
+  "sparql_search_limit": 128,
 };

@@ -65,9 +65,10 @@ describe("buildLabelByIriQuery", () => {
 
 describe("buildLabelSearchQuery", () => {
 
-  test("Builds prefix search.", () => {
-    expect(buildLabelSearchQuery("Praha"))
-      .toContain("?label bif:contains '\"Praha*\"' .");
+  test("Builds prefix search with limit.", () => {
+    const query = buildLabelSearchQuery("Praha");
+    expect(query).toContain("?label bif:contains '\"Praha*\"' .");
+    expect(query).toMatch(/\}\s*LIMIT 128\s*$/);
   });
 
   test("Ignores client wildcards.", () => {

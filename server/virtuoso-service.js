@@ -84,7 +84,7 @@ function buildLabelSearchQuery(search) {
     SELECT ?s ?label WHERE {
       ?s skos:prefLabel ?label .
       ?label bif:contains '"${escapedSearch}*"' .
-    }
+    } LIMIT ${configuration.sparql_search_limit}
     `;
 }
 

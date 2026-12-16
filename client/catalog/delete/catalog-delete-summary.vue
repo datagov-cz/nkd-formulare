@@ -75,6 +75,7 @@
 </template>
 
 <script>
+import {openUrlInThisWindow} from "../../app-service/navigation";
 import {configuration} from "../../client-configuration";
 import {
   postOnSubmit,
@@ -119,9 +120,7 @@ export default {
         submitCatalogDelete(this.catalog, this.$route);
       }
     },
-    "openUrlInNewWindow": function (url) {
-      window.open(url);
-    },
+    "openUrlInNewWindow": openUrlInThisWindow,
   },
 };
 

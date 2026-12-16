@@ -445,6 +445,7 @@
 </template>
 
 <script>
+import {openUrlInThisWindow} from "../../app-service/navigation";
 import {configuration} from "../../client-configuration";
 import DistributionCard from "./components/distribution-card";
 import ExportTypeDialog from "./components/export-type-dialog";
@@ -519,10 +520,10 @@ export default {
       }
     },
     "openDocumentation": function () {
-      openUrl(this.dataset.documentation);
+      openUrlInThisWindow(this.dataset.documentation);
     },
     "openRuian": function () {
-      openUrl(this.dataset.ruian);
+      openUrlInThisWindow(this.dataset.ruian);
     },
     "datasetThemeToLabel": function (iri) {
       return getLabelFromStore(
@@ -539,9 +540,7 @@ export default {
     "spatialToLabel": function(item) {
       return getSpatialLabel(this.codelist, item, this.$vuetify.lang.current);
     },
-    "openUrl": function (url) {
-      openUrl(url);
-    },
+    "openUrl": openUrlInThisWindow,
     "openOptions": function() {
       this.optionsDialogOpen = true;
     },
@@ -554,10 +553,6 @@ export default {
     },
   },
 };
-
-function openUrl(uri) {
-  window.open(uri);
-}
 
 function exportButtonLabel(iri, exportType, postData, isDataValid) {
   if (postData) {

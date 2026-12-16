@@ -177,6 +177,7 @@
 </template>
 
 <script>
+import {openUrlInThisWindow} from "../../app-service/navigation";
 import {configuration} from "../../client-configuration";
 import {getCatalogTypeLabel} from "./codelists/catalog-type";
 import {
@@ -215,13 +216,13 @@ export default {
       }
     },
     "openCatalog": function () {
-      window.open(this.catalog.iri);
+      openUrlInThisWindow(this.catalog.iri);
     },
     "openHomepage": function () {
-      window.open(this.catalog.homepage);
+      openUrlInThisWindow(this.catalog.homepage);
     },
     "sendEmail": function () {
-      window.open("mailto:" + this.catalog.contact_point_email);
+      openUrlInThisWindow("mailto:" + this.catalog.contact_point_email);
     },
     "typeToLabel": getCatalogTypeLabel,
   },

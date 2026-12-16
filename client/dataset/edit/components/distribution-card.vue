@@ -670,6 +670,7 @@
 </template>
 
 <script>
+import {openUrlInThisWindow} from "../../../app-service/navigation";
 import {getLabelFromStore} from "../codelists/local-storage";
 import {DIST_TYPE_FILE, DIST_TYPE_SERVICE} from "../../distribution-model";
 import {MEDIA_TYPES, FILE_TYPE} from "../codelists/server-codelists";
@@ -726,28 +727,22 @@ export default {
   },
   "methods": {
     "downloadDistribution": function () {
-      downloadUrl(this.distribution.url);
+      openUrlInThisWindow(this.distribution.url);
     },
     "downloadSchema": function () {
-      downloadUrl(this.distribution.schema);
+      openUrlInThisWindow(this.distribution.schema);
     },
     "openMediaType": function () {
-      downloadUrl(this.distribution.media_type);
+      openUrlInThisWindow(this.distribution.media_type);
     },
     "downloadServiceDescription": function () {
-      downloadUrl(this.distribution.service_description);
+      openUrlInThisWindow(this.distribution.service_description);
     },
     "openServiceEndpoint": function() {
-      downloadUrl(this.distribution.service_endpoint_url);
+      openUrlInThisWindow(this.distribution.service_endpoint_url);
     },
-    "openUrl": function (url) {
-      downloadUrl(url);
-    },
+    "openUrl": openUrlInThisWindow,
   },
 };
-
-function downloadUrl(uri) {
-  window.open(uri);
-}
 
 </script>

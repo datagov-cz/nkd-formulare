@@ -29,11 +29,11 @@ const EMPTY_RESPONSE = { "response": { "docs": [] } };
   router.get("/themes",
     createSolrGet(configuration.solr_themes));
   router.get("/continents",
-    createSolrGet(configuration.solr_continents));
+    createSolrGet(configuration.solr_continents, { "eager": true }));
   router.get("/countries",
-    createSolrGet(configuration.solr_countries));
+    createSolrGet(configuration.solr_countries, { "eager": true }));
   router.get("/places",
-    createSolrGet(configuration.solr_places));
+    createSolrGet(configuration.solr_places, { "eager": true }));
   router.get("/ruian",
     createSolrGet(configuration.solr_ruian, { "supportsType": true }));
   router.get("/hvd-categories",

@@ -72,12 +72,20 @@ describe("codelist-routes Solr", () => {
     });
   }
 
-  test("Proxies valid query to Solr.", async () => {
+  // Codelists loaded at once by the client (solr-autocomplete.vue),
+  // must request all rows from Solr.
+  test.each([
+    ["dataset-theme", "/dataset-theme/query?q=cs%3A(*%3A*)&rows=1048576"],
+    ["frequency", "/frequency/query?q=cs%3A(*%3A*)&sort=priority+desc&rows=1048576"],
+    ["continents", "/continent/query?q=cs%3A(*%3A*)&rows=1048576"],
+    ["countries", "/country/query?q=cs%3A(*%3A*)&rows=1048576"],
+    ["places", "/place/query?q=cs%3A(*%3A*)&rows=1048576"],
+  ])("Proxies eager query for %s to Solr.", async (codelist, expected) => {
     solrResponds();
-    const response = await get("/codelist/frequency?search=*:*&lang=cs");
+    const response = await get("/codelist/" + codelist + "?search=*:*&lang=cs");
     expect(response).toEqual({ "status": 200, "json": { "response": { "docs": ["solr"] } } });
     const { url } = request.get.mock.calls[0][0];
-    expect(url).toContain("/frequency/query?q=cs%3A(*%3A*)&sort=priority+desc&rows=1048576");
+    expect(url.endsWith(expected)).toBe(true);
   });
 
   test("Passes type filter for RUIAN.", async () => {

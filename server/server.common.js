@@ -1,11 +1,24 @@
 const config = require("./server-configuration");
+const http = require("http");
 const htmlTemplateFactory = require("./html-template");
+
+/**
+ * Error caused by the request, its message is safe to send to the client.
+ */
+class ClientError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function initialize(app) {
   app.disable("x-powered-by");
   app.use(securityHeaders);
   app.use(config.server_api_base_url + "codelist", require("./codelist-routes"));
+  app.use(errorHandler);
 }
+
 function securityHeaders(_, res, next) {
   // Framing is allowed on purpose, the forms may be embedded by third parties.
 
@@ -16,6 +29,30 @@ function securityHeaders(_, res, next) {
   res.setHeader("X-Content-Type-Options", "nosniff");
 
   next();
+}
+
+// Express recognizes error handlers by the four arguments.
+// eslint-disable-next-line no-unused-vars
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) {
+    console.error("Request %s %s failed after response started.",
+      req.method, req.path, error);
+    // Default handler closes the connection.
+    next(error);
+    return;
+  }
+  const status = error?.status ?? error?.statusCode;
+  if (Number.isInteger(status) && status >= 400 && status < 500) {
+    console.warn("Rejected request %s %s with %d: %s",
+      req.method, req.path, status, error.message);
+    const message = error instanceof ClientError ?
+      error.message : http.STATUS_CODES[status] ?? "Bad request.";
+    res.status(status).type("text/plain").send(message);
+    return;
+  }
+  console.error("Request %s %s failed.",
+    req.method, req.path, error);
+  res.status(500).type("text/plain");
 }
 
 function start(app) {
@@ -30,7 +67,7 @@ function start(app) {
 
 /**
  * Return POST body, form fields carry JSON-encoded values and are decoded.
- * @throws {Error} With status 400 when a form field is not valid JSON.
+ * @throws {ClientError} With status 400 when a form field is not valid JSON.
  */
 function decodePostBody(req) {
   if (getMediaType(req) !== "application/x-www-form-urlencoded") {
@@ -57,10 +94,7 @@ function decodeFormField(key, value) {
       // Reported below.
     }
   }
-  const error = new Error(`Form field "${key}" is not valid JSON.`);
-  error.status = 400;
-  error.expose = true;
-  throw error;
+  throw new ClientError(400, `Form field "${key}" is not valid JSON.`);
 }
 
 function respondWithEntryPoint(javaScriptFiles, cssFiles, options, response) {

@@ -1,6 +1,5 @@
 const path = require("path");
 const express = require("express");
-const bodyParser = require("body-parser");
 const webpack = require("webpack");
 const webpackMiddleware = require("webpack-dev-middleware");
 const webpackHotMiddleware = require("webpack-hot-middleware");
@@ -12,8 +11,8 @@ const config = require("../build/webpack.develop.js");
 
 (function initialize() {
   const app = express();
-  app.use(bodyParser.json());
-  app.use(bodyParser.urlencoded({ "extended": false }));
+  app.use(express.json());
+  app.use(express.urlencoded({ "extended": false }));
   server.initialize(app);
   initializeWebpack(app);
   initializeStatic(app);

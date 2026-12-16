@@ -1,6 +1,5 @@
 const fs = require("fs");
 const path = require("path");
-const bodyParser = require("body-parser");
 const express = require("express");
 
 const server = require("./server.common");
@@ -8,8 +7,8 @@ const routes = require("./routes-map");
 
 (function initialize() {
   const app = express();
-  app.use(bodyParser.json());
-  app.use(bodyParser.urlencoded({ "extended": false }));
+  app.use(express.json());
+  app.use(express.urlencoded({ "extended": false }));
   server.initialize(app);
   initializeStatic(app, express);
   initializeEntryPoints(app);

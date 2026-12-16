@@ -56,10 +56,7 @@ function getEntryJavascriptFiles(route) {
 
 function createEntryPointPostHandler(route) {
   return (req, res) => {
-    let body = req.body;
-    if (req.headers["content-type"] === "application/x-www-form-urlencoded") {
-      body = decodeBodyFields(req.body);
-    }
+    const body = server.decodePostBody(req);
     respondWithEntryPoint(
       getEntryJavascriptFiles(route),
       [],
@@ -67,12 +64,4 @@ function createEntryPointPostHandler(route) {
       res
     );
   };
-}
-
-function decodeBodyFields(body) {
-  const result = {};
-  Object.keys(body).forEach((key) => {
-    result[key] = JSON.parse(body[key]);
-  });
-  return result;
 }

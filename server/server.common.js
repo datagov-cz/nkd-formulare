@@ -28,6 +28,41 @@ function start(app) {
   });
 }
 
+/**
+ * Return POST body, form fields carry JSON-encoded values and are decoded.
+ * @throws {Error} With status 400 when a form field is not valid JSON.
+ */
+function decodePostBody(req) {
+  if (getMediaType(req) !== "application/x-www-form-urlencoded") {
+    return req.body;
+  }
+  // Object.fromEntries defines own properties, so "__proto__" is a plain key.
+  return Object.fromEntries(Object.entries(req.body)
+    .map(([key, value]) => [key, decodeFormField(key, value)]));
+}
+
+/**
+ * @returns {string} Content type without parameters such as charset.
+ */
+function getMediaType(req) {
+  const contentType = req.headers["content-type"] ?? "";
+  return contentType.split(";")[0].trim().toLowerCase();
+}
+
+function decodeFormField(key, value) {
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      // Reported below.
+    }
+  }
+  const error = new Error(`Form field "${key}" is not valid JSON.`);
+  error.status = 400;
+  error.expose = true;
+  throw error;
+}
+
 function respondWithEntryPoint(javaScriptFiles, cssFiles, options, response) {
   const html = htmlTemplateFactory.create(javaScriptFiles, cssFiles, options);
   response.writeHead(200, {"Content-Type": "text/html"});
@@ -38,4 +73,5 @@ module.exports = {
   "initialize" : initialize,
   "start": start,
   "respondWithEntryPoint": respondWithEntryPoint,
+  "decodePostBody": decodePostBody,
 };

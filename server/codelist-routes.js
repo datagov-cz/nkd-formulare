@@ -1,6 +1,6 @@
 const express = require("express");
 const configuration = require("./server-configuration");
-const { createSolrQueryUrl, fetchSolr } = require("./solr-service");
+const { createSolrQueryUrl, querySolr } = require("./solr-service");
 const {
   buildLabelByIriQuery,
   buildLabelSearchQuery,
@@ -46,7 +46,7 @@ const EMPTY_RESPONSE = { "response": { "docs": [] } };
 })();
 
 /**
- * Handler that queries Solr and proxies the response.
+ * Handler that queries Solr and responds with the documents.
  * When the request is not valid, an empty result is returned.
  * @param {string} baseUrl Solr core URL.
  * @param {{supportsType?: boolean, sort?: boolean, eager?: boolean}} options
@@ -58,9 +58,13 @@ function createSolrGet(baseUrl, options = {}) {
       res.json(EMPTY_RESPONSE);
       return;
     }
-    fetchSolr(url).on("error", (error) => {
-      handleError(res, error);
-    }).pipe(res);
+    querySolr(url, (error, docs) => {
+      if (error) {
+        handleError(res, error);
+        return;
+      }
+      res.json({ "response": { docs } });
+    });
   };
 }
 
@@ -93,14 +97,6 @@ function createRelatedTermsGet(endpoint) {
 
 function handleError(res, error) {
   console.error("Codelist query failed.", error);
-  if (res.headersSent) {
-    // The error happened while the response was being streamed,
-    // e.g. timeout or connection reset. We can not change the status,
-    // trying to do so would throw and terminate the process.
-    // Close the connection so the client sees an incomplete response.
-    res.destroy();
-    return;
-  }
   res.status(500).json({
     "message": "Failed to query codelist.",
   });

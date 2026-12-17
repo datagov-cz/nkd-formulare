@@ -112,13 +112,36 @@ function escapeSolrPhrase(value) {
 }
 
 /**
+ * Query Solr and return only the documents.
+ * Solr response is never passed to the client as it is, error responses
+ * can contain query details and stack traces.
+ *
  * @param {string} url Solr query URL, see {@link createSolrQueryUrl}.
- * @returns Readable stream with Solr response, emits "error" on failure.
+ * @param {(error: * | null, docs?: object[]) => void} callback
+ *  Called once, with an error on transport failure, non-2xx status or
+ *  unexpected content.
  */
-function fetchSolr(url) {
-  return request.get({
-    "url": url,
-    "timeout": configuration.upstream_timeout,
+function querySolr(url, callback) {
+  const options = { "url": url, "timeout": configuration.upstream_timeout };
+  request.get(options, (error, response, body) => {
+    if (error) {
+      callback(error);
+      return;
+    }
+    const status = response?.statusCode;
+    let docs;
+    try {
+      docs = JSON.parse(body)?.response?.docs;
+    } catch {
+      docs = undefined;
+    }
+    if (status < 200 || status >= 300 || !Array.isArray(docs)) {
+      console.error("Unexpected response from Solr.",
+        { url, status, "body": String(body).substring(0, 1024) });
+      callback(new Error("Unexpected response from Solr."));
+      return;
+    }
+    callback(null, docs);
   });
 }
 
@@ -126,5 +149,5 @@ module.exports = {
   "createSolrQueryUrl": createSolrQueryUrl,
   "escapeSolrTerm": escapeSolrTerm,
   "escapeSolrPhrase": escapeSolrPhrase,
-  "fetchSolr": fetchSolr,
+  "querySolr": querySolr,
 };

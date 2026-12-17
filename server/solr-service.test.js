@@ -7,7 +7,7 @@ const {
   createSolrQueryUrl,
   escapeSolrTerm,
   escapeSolrPhrase,
-  fetchSolr,
+  querySolr,
 } = require("./solr-service");
 
 const BASE = "http://solr/core";
@@ -143,16 +143,55 @@ describe("escapeSolrPhrase", () => {
 
 });
 
-describe("fetchSolr", () => {
+describe("querySolr", () => {
 
-  test("Requests given URL with timeout.", () => {
-    const stream = {};
-    request.get.mockReturnValue(stream);
-    expect(fetchSolr("http://solr/core/query?q=x")).toBe(stream);
-    expect(request.get).toHaveBeenCalledWith({
+  beforeEach(() => {
+    request.get.mockReset();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.error.mockRestore();
+  });
+
+  function solrResponds(statusCode, body) {
+    request.get.mockImplementation((options, callback) => {
+      setImmediate(() => callback(null, { statusCode }, body));
+    });
+  }
+
+  function query() {
+    return new Promise((resolve) => {
+      querySolr("http://solr/core/query?q=x", (error, docs) => {
+        resolve({ error, docs });
+      });
+    });
+  }
+
+  test("Returns only documents.", async () => {
+    solrResponds(200, JSON.stringify({
+      "responseHeader": { "params": { "q": "x" } },
+      "response": { "numFound": 1, "docs": [{ "code": "a" }] },
+    }));
+    expect(await query()).toEqual({ "error": null, "docs": [{ "code": "a" }] });
+    expect(request.get.mock.calls[0][0]).toEqual({
       "url": "http://solr/core/query?q=x",
       "timeout": 12000,
     });
+  });
+
+  test.each([
+    ["Solr error", 400, JSON.stringify({
+      "error": { "msg": "org.apache.solr.search.SyntaxError: x" },
+    })],
+    ["server error page", 500, "<html>java.lang.Exception</html>"],
+    ["missing documents", 200, JSON.stringify({ "response": {} })],
+  ])("Fails on %s.", async (_, statusCode, body) => {
+    solrResponds(statusCode, body);
+    const { error, docs } = await query();
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe("Unexpected response from Solr.");
+    expect(docs).toBeUndefined();
   });
 
 });

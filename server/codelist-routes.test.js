@@ -49,26 +49,15 @@ describe("codelist-routes Solr", () => {
   });
 
   /**
-   * Mock streaming usage: request.get({url}).on("error", ...).pipe(res).
-   * @param {Error | null} error Error to emit instead of a response.
+   * Respond asynchronously, as the real library does.
+   * @param {number} statusCode
+   * @param {*} content Response body, serialized to JSON.
    */
-  function solrResponds(error = null) {
-    request.get.mockImplementation(() => {
-      const handlers = {};
-      const stream = {
-        "on": (event, handler) => {
-          handlers[event] = handler;
-          return stream;
-        },
-        "pipe": (res) => {
-          if (error) {
-            handlers.error(error);
-          } else {
-            res.json({ "response": { "docs": ["solr"] } });
-          }
-        },
-      };
-      return stream;
+  function solrResponds(statusCode = 200,
+    content = { "responseHeader": {}, "response": { "docs": ["solr"] } }) {
+    request.get.mockImplementation((options, callback) => {
+      setImmediate(() => callback(
+        null, { statusCode }, JSON.stringify(content)));
     });
   }
 
@@ -106,11 +95,12 @@ describe("codelist-routes Solr", () => {
     expect(request.get).not.toHaveBeenCalled();
   });
 
-  test("Responds with 500 on Solr error.", async () => {
+  test("Responds with 500 without Solr details on Solr error.", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
-    solrResponds(new Error("ECONNREFUSED"));
+    solrResponds(400, { "error": { "msg": "SyntaxError: secret detail" } });
     const response = await get("/codelist/themes?search=x&lang=cs");
-    expect(response.status).toBe(500);
+    expect(response).toEqual({
+      "status": 500, "json": { "message": "Failed to query codelist." } });
     console.error.mockRestore();
   });
 

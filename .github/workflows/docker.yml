@@ -6,6 +6,9 @@ on:
       - "main"
       - "develop"
 
+env:
+  IMAGE: ghcr.io/datagov-cz/nkd-forms
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -13,32 +16,64 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Collect metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/datagov-cz/nkd-forms
-          tags: |
-            # On main branch push use date with sha.
-            type=raw,value={{date 'YYYY-MM-DD'}}-{{sha}},enable=${{ github.ref_name == 'main' }}
-            # On develop branch push with latest tag.
-            type=raw,value=latest,enable=${{ github.ref_name == 'develop' }}
-
       - name: Login to registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Collect metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            # Every build is tagged with the full commit SHA,
+            # so a fast-forward to main can find the image built on develop.
+            type=sha,format=long
+            # On main branch push use date with sha.
+            type=raw,value={{date 'YYYY-MM-DD'}}-{{sha}},enable=${{ github.ref_name == 'main' }}
+            # On develop branch push with latest tag.
+            type=raw,value=latest,enable=${{ github.ref_name == 'develop' }}
+          # Labels are part of the image and can not be changed when the image
+          # is promoted to main, so the version must not depend on the branch.
+          labels: |
+            org.opencontainers.image.version=${{ github.sha }}
+
+      # On main, a fast-forward from develop points to an already built commit.
+      - name: Find image built for this commit
+        id: existing
+        if: github.ref_name == 'main'
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:sha-$GITHUB_SHA" > /dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Add main tags to the existing image, no rebuild,
+      # so the image tested from develop is the one released.
+      - name: Tag existing image
+        if: steps.existing.outputs.found == 'true'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do
+            args+=(--tag "$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$IMAGE:sha-$GITHUB_SHA"
+
+      # Push to develop, or a hot-fix committed directly to main.
+      - name: Checkout
+        if: steps.existing.outputs.found != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
       - name: Build and Push
-        uses: docker/build-push-action@v7
+        if: steps.existing.outputs.found != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           push: true
           cache-from: type=gha

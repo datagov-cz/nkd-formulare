@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Actions in workflows are pinned to commit SHAs, keep them up to date.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "monthly"

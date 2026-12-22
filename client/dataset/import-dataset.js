@@ -45,7 +45,7 @@ import {
   createDistribution,
   DIST_TYPE_SERVICE,
 } from "./distribution-model";
-import { fetchByGetAsJson } from "../app-service/http";
+import { fetchByGetAsJson, isImportUrl } from "../app-service/http";
 
 import { configuration } from "./../client-configuration";
 
@@ -55,6 +55,9 @@ import { configuration } from "./../client-configuration";
  * @param {"cs" | "en"} defaultLanguage
  */
 export function importDatasetFromUrlWithDereference(url, defaultLanguage) {
+  if (!isImportUrl(url)) {
+    return Promise.reject(new Error("Invalid dataset URL."));
+  }
   const template = configuration.dereferenceTemplate;
   if (template !== "") {
     url = template.replace("{}", encodeURIComponent(url));
@@ -70,6 +73,9 @@ export function importDatasetFromUrlWithDereference(url, defaultLanguage) {
  * @param {"cs" | "en"} defaultLanguage
  */
 export function importDatasetFromUrl(url, defaultLanguage) {
+  if (!isImportUrl(url)) {
+    return Promise.reject(new Error("Invalid dataset URL."));
+  }
   const content = fetchByGetAsJson(url, "*");
   return importFromRemote(content, defaultLanguage);
 }

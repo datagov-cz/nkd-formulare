@@ -10,7 +10,7 @@ import {
 import {DCATAP, DCTERMS, VCARD, FOAF} from "../app-service/vocabulary";
 import jsonld from "jsonld";
 import {createCatalog} from "./catalog-model";
-import {getRemoteJsonLd} from "../app-service/http";
+import {getRemoteJsonLd, isImportUrl} from "../app-service/http";
 import {configuration} from "./../client-configuration";
 
 /**
@@ -18,6 +18,9 @@ import {configuration} from "./../client-configuration";
  * @param {string} defaultLanguage
  */
 export async function importCatalogFromUrlWithProxy(url, defaultLanguage) {
+  if (!isImportUrl(url)) {
+    throw new Error("Invalid catalog URL.");
+  }
   const response = await getRemoteJsonLd(applyUrlProxyTemplate(url));
   return importCatalogFromJsonLd(response.json, defaultLanguage);
 }

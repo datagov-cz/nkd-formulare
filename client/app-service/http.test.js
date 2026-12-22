@@ -1,4 +1,4 @@
-import { sanitizeReturnUrl } from "./http";
+import { sanitizeReturnUrl, isImportUrl } from "./http";
 import { postOnSubmit } from "../dataset/delete/dataset-delete-service";
 
 describe("sanitizeReturnUrl", () => {
@@ -69,6 +69,36 @@ describe("postOnSubmit", () => {
   test("Does not post to javascript: return URL.", () => {
     const $route = { "query": { "returnUrl": "javascript:alert(1)" } };
     expect(postOnSubmit($route)).toBe(false);
+  });
+
+});
+
+describe("isImportUrl", () => {
+
+  beforeEach(() => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.warn.mockRestore();
+  });
+
+  test.each([
+    "https://data.gov.cz/zdroj/datové-sady/123",
+    "http://localhost:8080/dataset.jsonld",
+  ])("Accepts %s", (value) => {
+    expect(isImportUrl(value)).toBe(true);
+  });
+
+  test.each([
+    ["data", "data:application/json,{}"],
+    ["blob", "blob:https://forms.example/1"],
+    ["javascript", "javascript:alert(1)"],
+    ["relative", "/codelist/themes"],
+    ["empty", ""],
+    ["array", ["https://data.gov.cz/"]],
+  ])("Rejects %s", (_, value) => {
+    expect(isImportUrl(value)).toBe(false);
   });
 
 });

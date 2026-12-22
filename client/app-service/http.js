@@ -84,6 +84,35 @@ export function sanitizeReturnUrl(value) {
   return url.href;
 }
 
+/**
+ * URL to import data from is provided by the caller (query) and fetched
+ * by the browser. Only absolute http(s) URLs are allowed, the same as
+ * an integrator would publish, no "data:", "blob:" or relative URLs.
+ *
+ * The value is only checked, not normalized, as dataset IRIs
+ * can contain non-ASCII characters and must stay as they are.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isImportUrl(value) {
+  if (typeof value !== "string" || value.length === 0) {
+    return false;
+  }
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    console.warn("Ignoring invalid import URL.", value);
+    return false;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    console.warn("Ignoring import URL with unsupported protocol.", value);
+    return false;
+  }
+  return true;
+}
+
 export function postForm(url, values) {
   const action = sanitizeReturnUrl(url);
   if (action === undefined) {
